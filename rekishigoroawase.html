@@ -1,0 +1,958 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>中学受験 歴史マスター：年号＆語呂合わせクイズ</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts (Noto Sans JP) -->
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700;900&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Noto Sans JP', sans-serif;
+            background-color: #f8fafc;
+            color: #1e293b;
+        }
+        .era-btn {
+            transition: all 0.2s ease;
+        }
+        .era-btn.active {
+            background-color: #9a3412;
+            color: #ffffff;
+            border-color: #9a3412;
+            box-shadow: 0 4px 6px -1px rgba(154, 52, 18, 0.2);
+        }
+        .input-year:focus {
+            outline: none;
+            border-color: #ea580c;
+            box-shadow: 0 0 0 4px rgba(234, 88, 12, 0.15);
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+    <!-- ヘッダー -->
+    <header class="bg-orange-900 text-white shadow-md sticky top-0 z-30">
+        <div class="max-w-4xl mx-auto px-4 py-3 flex flex-wrap justify-between items-center gap-3">
+            <div class="flex items-center gap-2">
+                <span class="bg-amber-400 text-orange-950 font-black px-2 py-1 rounded text-sm">中学受験 歴史</span>
+                <h1 class="text-lg sm:text-xl font-bold tracking-wide">年号＆語呂合わせクイズ</h1>
+            </div>
+            <div class="flex items-center gap-3 text-sm font-medium">
+                <div class="bg-orange-950/60 px-3 py-1.5 rounded-full flex items-center gap-2">
+                    <span>正解:</span>
+                    <span id="score-display" class="text-amber-300 font-bold text-base">0</span>
+                    <span>/ <span id="answered-display">0</span>問</span>
+                </div>
+                <button onclick="openImportModal()" class="bg-amber-400 hover:bg-amber-300 text-orange-950 px-3 py-1.5 rounded-lg transition text-xs sm:text-sm font-bold">
+                    エクセル読込
+                </button>
+                <button onclick="shuffleAndStart()" class="bg-white/10 hover:bg-white/20 text-white px-3 py-1.5 rounded-lg transition text-xs sm:text-sm font-bold">
+                    シャッフル
+                </button>
+                <button onclick="openHistoryModal()" class="bg-white text-orange-900 hover:bg-orange-50 px-3 py-1.5 rounded-lg transition text-xs sm:text-sm font-bold flex items-center gap-1">
+                    <span>学習履歴</span>
+                    <span id="history-badge" class="bg-orange-900 text-white text-xs px-1.5 py-0.5 rounded-full">0</span>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- メインコンテンツ -->
+    <main class="flex-1 max-w-4xl w-full mx-auto px-4 py-6 flex flex-col gap-5">
+
+        <!-- データ未読込時の案内パネル -->
+        <section id="empty-state" class="bg-white rounded-2xl shadow-md border-2 border-dashed border-orange-300 p-8 text-center flex flex-col items-center gap-4">
+            <div class="text-4xl">📊</div>
+            <h2 class="text-xl font-black text-orange-950">エクセルのデータを読み込んでください</h2>
+            <p class="text-sm text-slate-600 leading-relaxed max-w-lg">
+                一般的な語呂合わせは使用しません。<br>
+                お手元の「<strong>歴史語呂合わせ _251128.xlsx</strong>」の表をコピーして貼り付けると、そのデータだけを使ってクイズを作成します。
+            </p>
+            <button onclick="openImportModal()" class="bg-orange-600 hover:bg-orange-700 text-white font-bold px-6 py-3 rounded-xl shadow transition">
+                エクセルのデータを貼り付ける
+            </button>
+        </section>
+
+        <!-- 時代選択バー -->
+        <section id="era-section" class="hidden bg-white rounded-2xl shadow-sm border border-orange-100 p-4">
+            <div class="flex flex-wrap justify-between items-center gap-2 mb-3">
+                <h2 class="text-sm font-bold text-orange-950">時代を選んでランダム出題</h2>
+                <span id="era-count" class="text-xs font-bold text-orange-700 bg-orange-100 px-2.5 py-0.5 rounded-full">0問</span>
+            </div>
+            <div id="era-buttons" class="flex flex-wrap gap-2"></div>
+        </section>
+
+        <!-- クイズカード -->
+        <section id="quiz-section" class="hidden bg-white rounded-2xl shadow-md border border-slate-200 p-5 sm:p-8 flex flex-col gap-5">
+            
+            <!-- 進捗とカテゴリ -->
+            <div class="flex justify-between items-center border-b border-slate-100 pb-3">
+                <div class="flex items-center gap-2">
+                    <span id="current-era-badge" class="bg-orange-100 text-orange-800 text-xs font-bold px-2.5 py-1 rounded-full">
+                        全時代
+                    </span>
+                    <span class="text-xs font-bold text-slate-400">
+                        問題 <span id="q-index" class="text-slate-700 text-sm">1</span> / <span id="q-total">10</span>
+                    </span>
+                </div>
+                <span id="q-progress-pct" class="text-xs font-bold text-orange-600">0%</span>
+            </div>
+
+            <!-- 進捗バー -->
+            <div class="w-full bg-slate-100 rounded-full h-2 -mt-2 overflow-hidden">
+                <div id="progress-bar" class="bg-orange-500 h-2 rounded-full transition-all duration-300" style="width: 0%"></div>
+            </div>
+
+            <!-- 問題文（出来事） -->
+            <div class="bg-orange-50/60 border border-orange-100 rounded-2xl p-6 text-center">
+                <p class="text-xs font-bold text-orange-700 mb-2">この出来事が起きたのは西暦何年？</p>
+                <h2 id="event-text" class="text-xl sm:text-2xl font-black text-slate-800 leading-relaxed">
+                    <!-- JSで動的に挿入 -->
+                </h2>
+            </div>
+
+            <!-- ヒント（語呂合わせの数字をのぞいた部分） -->
+            <div class="flex flex-col items-center gap-2">
+                <button id="hint-btn" onclick="toggleHint()" class="text-sm font-bold text-amber-700 hover:text-amber-800 bg-amber-50 hover:bg-amber-100 border border-amber-200 px-4 py-2 rounded-xl transition flex items-center gap-1.5">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3m3.343-5.657l-.707-.707m2.828 9.9a5 5 0 117.072 0l-.548.547A3.374 3.374 0 0014 18.469V19a2 2 0 11-4 0v-.531c0-.895-.356-1.754-.988-2.386l-.548-.547z"></path>
+                    </svg>
+                    <span>ヒント（覚え方の数字をのぞいた部分）を見る</span>
+                </button>
+                <div id="hint-box" class="hidden w-full bg-amber-50 border-2 border-amber-200 rounded-xl p-4 text-center">
+                    <p class="text-xs font-bold text-amber-700 mb-1">💡 語呂合わせヒント（□に数字が入るよ）</p>
+                    <p id="hint-text" class="text-lg font-bold text-amber-950 tracking-wider"></p>
+                </div>
+            </div>
+
+            <!-- 入力フォーム -->
+            <div class="flex flex-col sm:flex-row gap-3 justify-center items-center mt-1">
+                <div class="relative w-full sm:w-56">
+                    <input type="text" id="year-input" inputmode="numeric" maxlength="4"
+                        placeholder="例: 1192"
+                        class="input-year w-full border-2 border-slate-300 rounded-xl px-4 py-3 text-center text-2xl font-black tracking-widest text-slate-800 bg-white transition"
+                        autocomplete="off">
+                    <span class="absolute right-3 top-1/2 -translate-y-1/2 text-sm font-bold text-slate-400">年</span>
+                </div>
+                <button id="check-btn" onclick="checkAnswer()"
+                    class="w-full sm:w-auto bg-orange-600 hover:bg-orange-700 active:scale-95 text-white font-bold px-8 py-3.5 rounded-xl shadow transition text-base">
+                    答え合わせ
+                </button>
+            </div>
+
+            <!-- 判定・解説エリア -->
+            <div id="feedback-area" class="hidden rounded-xl p-5 border-2 transition-all">
+                <div class="flex items-center justify-between flex-wrap gap-2 mb-2">
+                    <div class="flex items-center gap-2">
+                        <span id="feedback-icon" class="text-2xl"></span>
+                        <span id="feedback-title" class="font-black text-lg"></span>
+                    </div>
+                    <span id="feedback-year" class="bg-white px-3 py-1 rounded-lg font-black text-lg border shadow-sm"></span>
+                </div>
+                <div class="bg-white/70 rounded-lg p-3 mt-2 border border-black/5">
+                    <p class="text-xs font-bold text-slate-500 mb-0.5">完全な覚え方（語呂合わせ）</p>
+                    <p id="feedback-goro" class="text-base sm:text-lg font-bold text-slate-800"></p>
+                </div>
+            </div>
+
+            <!-- ナビゲーション -->
+            <div class="flex justify-between items-center pt-4 border-t border-slate-100">
+                <button id="prev-btn" onclick="prevQuestion()" class="px-4 py-2 rounded-xl text-sm font-bold text-slate-600 hover:bg-slate-100 transition disabled:opacity-40">
+                    ← 前の問題
+                </button>
+                <button id="skip-btn" onclick="showAnswerOnly()" class="px-3 py-2 rounded-xl text-xs font-bold text-slate-500 hover:text-slate-700 hover:bg-slate-100 transition">
+                    答えを見る
+                </button>
+                <button id="next-btn" onclick="nextQuestion()" class="px-5 py-2.5 rounded-xl text-sm font-bold bg-orange-600 hover:bg-orange-700 text-white shadow transition">
+                    次の問題 →
+                </button>
+            </div>
+        </section>
+
+        <!-- エクセルデータ読込モーダル -->
+        <div id="import-modal" class="hidden fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+            <div class="bg-white rounded-2xl shadow-2xl max-w-2xl w-full p-6 flex flex-col gap-4">
+                <div class="flex justify-between items-center">
+                    <h2 class="text-lg font-black text-orange-950">エクセルデータの貼り付け</h2>
+                    <button onclick="closeImportModal()" class="text-slate-400 hover:text-slate-600 font-bold text-xl">✕</button>
+                </div>
+                <p class="text-xs sm:text-sm text-slate-600 leading-relaxed">
+                    エクセルの表（<strong>時代 / 年号 / 出来事 / 語呂合わせ</strong> など、タブ区切り）をそのままコピーして、下の枠に貼り付けてください。<br>
+                    ※ 語呂合わせの数字部分は自動で伏字（□）にしてヒントにします。
+                </p>
+                <textarea id="paste-area" rows="8" placeholder="例：&#10;平安	1167	平清盛が太政大臣になる	人々むなしい太政大臣"
+                    class="w-full border-2 border-slate-300 rounded-xl p-3 text-sm font-mono focus:outline-none focus:border-orange-500"></textarea>
+                <div id="import-error" class="hidden text-xs font-bold text-rose-600"></div>
+                <div class="flex justify-end gap-3">
+                    <button onclick="closeImportModal()" class="px-4 py-2 rounded-xl border border-slate-300 font-bold text-slate-700 hover:bg-slate-50 transition text-sm">
+                        キャンセル
+                    </button>
+                    <button onclick="importFromPaste()" class="px-5 py-2 rounded-xl bg-orange-600 text-white font-bold hover:bg-orange-700 shadow transition text-sm">
+                        この内容でクイズを作る
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- 結果モーダル -->
+        <div id="result-modal" class="hidden fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+            <div class="bg-white rounded-2xl shadow-2xl max-w-md w-full p-6 text-center">
+                <div class="text-5xl mb-3" id="result-emoji">🎉</div>
+                <h2 class="text-2xl font-black text-orange-950 mb-2">この時代のクイズ完了！</h2>
+                <p class="text-slate-600 mb-4 text-sm">
+                    スコア: <span id="final-score" class="text-3xl font-black text-orange-600 mx-1">0</span> / <span id="final-total">0</span> 問正解
+                </p>
+                <p id="result-message" class="text-sm text-slate-700 bg-orange-50 p-3 rounded-xl border border-orange-100 mb-6"></p>
+                <div class="flex gap-3 justify-center">
+                    <button onclick="closeModal()" class="px-5 py-2.5 rounded-xl border border-slate-300 font-bold text-slate-700 hover:bg-slate-50 transition">
+                        見直す
+                    </button>
+                    <button onclick="openHistoryModal(); closeModal();" class="px-5 py-2.5 rounded-xl bg-amber-400 text-orange-950 font-bold hover:bg-amber-300 shadow transition">
+                        履歴を見る
+                    </button>
+                    <button onclick="shuffleAndStart()" class="px-5 py-2.5 rounded-xl bg-orange-600 text-white font-bold hover:bg-orange-700 shadow transition">
+                        もう一度シャッフル
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- 学習履歴モーダル -->
+        <div id="history-modal" class="hidden fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+            <div class="bg-white rounded-2xl shadow-2xl max-w-2xl w-full max-h-[85vh] flex flex-col">
+                <div class="flex justify-between items-center p-5 border-b border-slate-100">
+                    <h2 class="text-xl font-black text-orange-950">学習履歴（日付・得点・間違えた問題）</h2>
+                    <button onclick="closeHistoryModal()" class="text-slate-400 hover:text-slate-600 font-bold text-xl px-2">×</button>
+                </div>
+                <div id="history-list" class="p-5 overflow-y-auto flex-1 flex flex-col gap-4">
+                    <!-- JSで動的に履歴を描画 -->
+                </div>
+                <div class="p-4 border-t border-slate-100 flex justify-between items-center bg-slate-50 rounded-b-2xl">
+                    <button onclick="clearHistory()" class="text-xs font-bold text-rose-600 hover:text-rose-700 hover:bg-rose-50 px-3 py-2 rounded-lg transition">
+                        履歴をすべて削除
+                    </button>
+                    <button onclick="closeHistoryModal()" class="px-5 py-2 rounded-xl bg-orange-700 text-white font-bold hover:bg-orange-800 transition text-sm">
+                        閉じる
+                    </button>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <script>
+        // 年号＆語呂合わせデータ（image_a30c93.jpg の D列「覚え方（ゴロ合わせ）」をそのまま使用）
+        // hintは語呂合わせから数字・読み部分を伏字にしたもの（数字は一切表示しない）
+        const allData = [
+            // 弥生時代
+            { era: "弥生時代", year: "57", importance: "", event: "倭の奴国王が後漢に使いを送る", goro: "こんな(57)金印ほしかった 奴国王", hint: "□□□金印ほしかった 奴国王" },
+            { era: "弥生時代", year: "239", importance: "", event: "邪馬台国の女王・卑弥呼が中国に使いを送る", goro: "卑弥呼 文(23)く(9)ださいと 魏に使い送る", hint: "卑弥呼 □□□ださいと 魏に使い送る" },
+
+            // 古墳時代
+            { era: "古墳時代", year: "538", importance: "", event: "仏教が百済(くだら)から日本に伝わる", goro: "百済の仏に、ご参拝(538)", hint: "百済の仏に、□□□□" },
+
+            // 飛鳥時代
+            { era: "飛鳥時代", year: "593", importance: "", event: "聖徳太子が推古天皇の摂政になる", goro: "こくみん(593)歓迎、聖徳太子", hint: "□□□□歓迎、聖徳太子" },
+            { era: "飛鳥時代", year: "603", importance: "", event: "聖徳太子が冠位十二階を定める", goro: "老荘さん(603)では登るのきつい、十二階", hint: "□□□□では登るのきつい、十二階" },
+            { era: "飛鳥時代", year: "604", importance: "", event: "聖徳太子が十七条の憲法を定める", goro: "群れよ(604)役人、憲法十七条", hint: "□□□役人、憲法十七条" },
+            { era: "飛鳥時代", year: "607", importance: "", event: "小野妹子が遣隋使として派遣される", goro: "群れなして(607)、船にて渡る遣隋使", hint: "□□□□、船にて渡る遣隋使" },
+            { era: "飛鳥時代", year: "630", importance: "", event: "遣唐使が派遣される", goro: "向かってみれ(630)、いざ唐の国", hint: "□□□□、いざ唐の国" },
+            { era: "飛鳥時代", year: "645", importance: "", event: "大化の改新がはじまる", goro: "虫こ(645)うたれる大化の改新", hint: "□□□うたれる大化の改新" },
+            { era: "飛鳥時代", year: "652", importance: "", event: "班田収授の法が施行される", goro: "班に(652)なりなよ、班田収授", hint: "班に□□□なりなよ、班田収授" },
+            { era: "飛鳥時代", year: "663", importance: "", event: "白村江の戦いで大敗する", goro: "波と新羅にろくろく惨敗(663)", hint: "波と新羅に□□□□惨敗" },
+
+            // 奈良時代
+            { era: "奈良時代", year: "672", importance: "", event: "壬申の乱で天武天皇が勝利する", goro: "ロクな目に(672)合わない大友皇子（大友皇子敗北）→大海人皇子（天武天皇）の勝利", hint: "□□な目に合わない大友皇子" },
+            { era: "奈良時代", year: "683", importance: "低", event: "富本銭が発行される", goro: "むやみ(683)に発行、富本銭", hint: "□□□に発行、富本銭" },
+            { era: "奈良時代", year: "684", importance: "低", event: "八色の姓が制定される", goro: "無斑に八色(684)、八色の姓", hint: "無斑に□□□、八色の姓" },
+            { era: "奈良時代", year: "694", importance: "", event: "都を藤原京に移す", goro: "焦(6)理だ、苦(94)しい藤原京", hint: "□□だ、□□しい藤原京" },
+            { era: "奈良時代", year: "701", importance: "", event: "大宝律令が制定される by 藤原不比等", goro: "なおいい(701)国に、大宝律令", hint: "□□□□国に、大宝律令" },
+            { era: "奈良時代", year: "708", importance: "低", event: "和同開珎が発行される", goro: "奈々来(708)と交換、和同開珎", hint: "□□□と交換、和同開珎" },
+            { era: "奈良時代", year: "710", importance: "", event: "平城京に都を移す", goro: "なんと(710)見事な、平城京", hint: "□□□見事な、平城京" },
+            { era: "奈良時代", year: "712", importance: "", event: "『古事記』がまとめられる", goro: "ないつ(712)完成するの古事記", hint: "□□□完成するの古事記" },
+            { era: "奈良時代", year: "713", importance: "", event: "『風土記』がまとめられる", goro: "風土記はうつの国しか残っていないさ(713)", hint: "風土記は□□□の国しか残っていないさ" },
+            { era: "奈良時代", year: "718", importance: "低", event: "養老律令が制定される", goro: "変わらないや(718)、養老律令", hint: "変わらないや、養老律令" },
+            { era: "奈良時代", year: "720", importance: "", event: "日本書紀がまとめられる", goro: "何を(720)書こうか、日本書紀", hint: "□□□書こうか、日本書紀" },
+            { era: "奈良時代", year: "724", importance: "", event: "三世一身の法が発布される", goro: "ナニサ(724)！三世一身の法", hint: "□□□！三世一身の法" },
+            { era: "奈良時代", year: "743", importance: "", event: "墾田永年私財法が発布される", goro: "ナシサ(743)！墾田永年私財法", hint: "□□□！墾田永年私財法" },
+            { era: "奈良時代", year: "752", importance: "", event: "東大寺の大仏開眼（大仏完成）", goro: "おなご(752)に似てる優しい大仏", hint: "□□□に似てる優しい大仏" },
+            { era: "奈良時代", year: "753", importance: "", event: "唐から鑑真（がんじん）が日本に来る", goro: "和み(753)、輝く、盲目鑑真", hint: "□□□、輝く、盲目鑑真" },
+            { era: "奈良時代", year: "784", importance: "", event: "長岡京に都を移す by 桓武天皇", goro: "なぜ走る(784)のか？長岡京へ", hint: "□□□走るのか？長岡京へ" },
+
+            // 平安時代
+            { era: "平安時代", year: "794", importance: "", event: "平安京に都を移す by 桓武天皇", goro: "泣くよ(794)うぐいす、平安京", hint: "□□□うぐいす、平安京" },
+            { era: "平安時代", year: "806", importance: "", event: "空海が真言宗を伝える", goro: "空と海よ晴れろ(806)、真言宗", hint: "空と海よ晴れろ、真言宗" },
+            { era: "平安時代", year: "810", importance: "", event: "薬子の変がおこる", goro: "はっと(810)驚く薬子の変", hint: "□□□驚く薬子の変" },
+            { era: "平安時代", year: "842", importance: "低", event: "承和の変がおこる", goro: "野心(84)に(2)負けた、承和の変", hint: "□□に□負けた、承和の変" },
+            { era: "平安時代", year: "866", importance: "", event: "応天門の変がおきる", goro: "野郎ろく(866)でもない大納言", hint: "野郎□□□でもない大納言" },
+            { era: "平安時代", year: "894", importance: "", event: "遣唐使を廃止する by 菅原道真", goro: "道真が 白紙(894)に戻そう、遣唐使", hint: "道真が □□□に戻そう、遣唐使" },
+            { era: "平安時代", year: "905", importance: "", event: "『古今和歌集』が成立する", goro: "くれ(90)、その古(5)今和歌集", hint: "□□、その□今和歌集" },
+            { era: "平安時代", year: "935", importance: "", event: "平将門の乱がおこる", goro: "休戦後(935)、将兵をあげるも大失敗", hint: "□□□後、将兵をあげるも大失敗" },
+            { era: "平安時代", year: "939", importance: "", event: "藤原純友の乱がおこる", goro: "純友、苦策(939)で兵をあげるも大失敗", hint: "純友、□□□で兵をあげるも大失敗" },
+            { era: "平安時代", year: "969", importance: "低", event: "安和の変がおこる", goro: "苦労(969)の末の、安和の変", hint: "□□□の末の、安和の変" },
+            { era: "平安時代", year: "1016", importance: "", event: "藤原道長が摂政となる", goro: "遠い(101)む(6)かしに、道長、摂政に", hint: "□□□□かしに、道長、摂政に" },
+            { era: "平安時代", year: "1051", importance: "", event: "前九年の役がおこる", goro: "なんと強引(1051)、前九年", hint: "□□□□強引、前九年" },
+            { era: "平安時代", year: "1053", importance: "", event: "藤原頼通が平等院鳳凰堂を建立する", goro: "人並み(1053)あふれる、鳳凰堂", hint: "□□□□あふれる、鳳凰堂" },
+            { era: "平安時代", year: "1069", importance: "低", event: "延久の荘園整理令が発布される", goro: "永久に登録(1069)したい荘園整理令", hint: "永久に□□□□したい荘園整理令" },
+            { era: "平安時代", year: "1083", importance: "", event: "後三年の役がおこる", goro: "人を(10)はさんで(83)後三年の役", hint: "人を□□はさんで□□後三年の役" },
+            { era: "平安時代", year: "1086", importance: "", event: "白河上皇の院政が始まる", goro: "どうやろう(1086)か？白河の院政", hint: "□□□□か？白河の院政" },
+            { era: "平安時代", year: "1156", importance: "", event: "保元の乱がおこる", goro: "清盛が、力をつけるいいころ(1156)だ", hint: "清盛が、力をつける□□□□だ" },
+            { era: "平安時代", year: "1159", importance: "", event: "平治の乱がおこる", goro: "いちいち号泣(1159)平治の乱！", hint: "□□□□号泣平治の乱！" },
+            { era: "平安時代", year: "1167", importance: "", event: "平清盛が太政大臣になる", goro: "人々むな(1167)しい、太政大臣", hint: "□□□□しい、太政大臣" },
+            { era: "平安時代", year: "1185", importance: "", event: "壇ノ浦の戦いがおこる（平氏滅亡）", goro: "いいはこ(1185)の頃、壇ノ浦", hint: "□□□□の頃、壇ノ浦" },
+            { era: "平安時代", year: "1185", importance: "", event: "源頼朝が守護・地頭を設置する", goro: "いちいち反抗(1185)守護・地頭", hint: "□□□□反抗守護・地頭" },
+
+            // 鎌倉時代
+            { era: "鎌倉時代", year: "1185", importance: "", event: "鎌倉幕府が成立する", goro: "いい箱(1185)つくろう、鎌倉幕府", hint: "□□□□つくろう、鎌倉幕府" },
+            { era: "鎌倉時代", year: "1203", importance: "", event: "北条時政が執権になる", goro: "人に崩(1203)れ、時政執権に", hint: "人に□□□□れ、時政執権に" },
+            { era: "鎌倉時代", year: "1205", importance: "", event: "藤原定家らが『新古今和歌集』を編纂する", goro: "人におご(1205)らん、新古今", hint: "人に□□□□らん、新古今" },
+            { era: "鎌倉時代", year: "1206", importance: "低", event: "チンギス・ハンがモンゴル帝国を建国する", goro: "いずれに(1206)向かおうぞ！チンギス・ハン", hint: "□□□□向かおうぞ！チンギス・ハン" },
+            { era: "鎌倉時代", year: "1212", importance: "", event: "鴨長明が随筆『方丈記』を書く", goro: "日に日に(1212)不安がつるのよ、方丈記", hint: "□□□□不安がつるのよ、方丈記" },
+            { era: "鎌倉時代", year: "1219", importance: "", event: "将軍・源実朝が暗殺される", goro: "実朝は人にひどく(1219)恨まれる", hint: "実朝は人に□□□□恨まれる" },
+            { era: "鎌倉時代", year: "1221", importance: "", event: "承久の乱がおこる", goro: "人に不意(1221)打ち、承久の乱", hint: "人に□□□□打ち、承久の乱" },
+            { era: "鎌倉時代", year: "1232", importance: "", event: "御成敗式目が制定される", goro: "1日3人(1232)御成敗", hint: "□□□□御成敗" },
+            { era: "鎌倉時代", year: "1274", importance: "", event: "文永の役がおこる", goro: "ひどい(1)船(27)酔(4)い、文永の役", hint: "□□□□酔い、文永の役" },
+            { era: "鎌倉時代", year: "1281", importance: "", event: "弘安の役がおこる", goro: "集団で、人に(12)矢を射る(81)、弘安の役", hint: "集団で、□□□□矢を射る、弘安の役" },
+            { era: "鎌倉時代", year: "1297", importance: "", event: "鎌倉幕府が永仁の徳政令を出す", goro: "皮肉な(1297)法令、永仁の徳政令", hint: "□□□□法令、永仁の徳政令" },
+            { era: "鎌倉時代", year: "1333", importance: "低", event: "鎌倉幕府が滅亡する", goro: "一味さんざん(1333)、鎌倉幕府滅亡", hint: "□□□□さんざん、鎌倉幕府滅亡" },
+            { era: "鎌倉時代", year: "1334", importance: "", event: "後醍醐天皇が建武の新政をはじめる", goro: "いざ見よ(1334)、建武の新政を", hint: "□□□□見よ、建武の新政を" },
+
+            // 室町時代
+            { era: "室町時代", year: "1338", importance: "", event: "室町幕府が成立する", goro: "いざ都(1338)へ行こう、室町幕府", hint: "□□□□へ行こう、室町幕府" },
+            { era: "室町時代", year: "1368", importance: "低", event: "明が中国統一をはたす", goro: "いざ、明国に(1368)明建国", hint: "□□□□、明国に明建国" },
+            { era: "室町時代", year: "1390", importance: "低", event: "土岐康行の乱がおこる", goro: "混迷くれ(1390)、土岐康行の乱", hint: "□□□□くれ、土岐康行の乱" },
+            { era: "室町時代", year: "1392", importance: "", event: "南北朝が統一される", goro: "いざ国(1392)まとめよう、南北朝統一", hint: "□□□□まとめよう、南北朝統一" },
+            { era: "室町時代", year: "1404", importance: "", event: "勘合貿易がはじまる", goro: "必死(14)に押し(04)て勘合貿易", hint: "□□に□□て勘合貿易" },
+            { era: "室町時代", year: "1428", importance: "", event: "正長の土一揆がおこる", goro: "いっしょに(142)や(8)ろう、正長の土一揆", hint: "□□□□やろう、正長の土一揆" },
+            { era: "室町時代", year: "1429", importance: "", event: "琉球王国が建国される", goro: "意地(14)でも継ぐ(29)ぞ琉球王国", hint: "□□でも□□ぞ琉球王国" },
+            { era: "室町時代", year: "1467", importance: "", event: "応仁の乱がはじまる", goro: "人の世(14)、むな(67)しい応仁の乱", hint: "人の世、□□しい応仁の乱" },
+            { era: "室町時代", year: "1485", importance: "", event: "山城国一揆がおこる", goro: "意志は立派(1485)、山城国一揆", hint: "□□□□立派、山城国一揆" },
+            { era: "室町時代", year: "1492", importance: "", event: "コロンブスがアメリカ大陸を発見する", goro: "意欲に(1492)燃えるコロンブス", hint: "□□□□に燃えるコロンブス" },
+            { era: "室町時代", year: "1517", importance: "低", event: "ルターの宗教改革がおこる", goro: "一貫うな(1517)、カトリック", hint: "□□□□うな、カトリック" },
+            { era: "室町時代", year: "1543", importance: "", event: "種子島に鉄砲が伝来する", goro: "以後(15)、予算(43)が増える鉄砲伝来", hint: "□□、□□が増える鉄砲伝来" },
+            { era: "室町時代", year: "1549", importance: "", event: "キリスト教が日本に伝わる", goro: "以後(15)よく(49)広まる、キリスト教", hint: "□□□□広まる、キリスト教" },
+            { era: "室町時代", year: "1560", importance: "", event: "桶狭間の戦いがおこる", goro: "今ごろ(1560)どくろ、今川軍", hint: "□□□□どくろ、今川軍" },
+
+            // 安土桃山時代
+            { era: "安土桃山時代", year: "1568", importance: "", event: "織田信長が足利義昭を立てて入京する", goro: "いい頃や(1568)ちょうどいい！", hint: "□□□□ちょうどいい！" },
+            { era: "安土桃山時代", year: "1573", importance: "", event: "室町幕府が滅亡する", goro: "以後涙(1573)の、室町幕府", hint: "□□□□の、室町幕府" },
+            { era: "安土桃山時代", year: "1575", importance: "", event: "長篠の戦いがおこる", goro: "一発(1)でこなご(575)な、長篠の戦", hint: "□□□□でこなごな、長篠の戦" },
+            { era: "安土桃山時代", year: "1582", importance: "", event: "本能寺の変がおこる", goro: "イチゴパンツ(1582)の織田信長", hint: "□□□□の織田信長" },
+            { era: "安土桃山時代", year: "1582", importance: "", event: "太閤検地が行われる", goro: "イチゴパンツ(1582)で太閤検地", hint: "□□□□で太閤検地" },
+            { era: "安土桃山時代", year: "1582", importance: "低", event: "天正遣欧少年使節が派遣される", goro: "行こう！初めて！(1582)天正遣欧使節", hint: "□□□□！初めて！天正遣欧使節" },
+            { era: "安土桃山時代", year: "1582", importance: "", event: "豊臣秀吉が明智光秀を討つ", goro: "以後は(158)に(2)んまり、豊臣家", hint: "□□□にんまり、豊臣家" },
+            { era: "安土桃山時代", year: "1588", importance: "", event: "豊臣秀吉が刀狩りをする", goro: "以後(15)、刃は(88)ないよ、刀狩り", hint: "□□、□□はないよ、刀狩り" },
+            { era: "安土桃山時代", year: "1590", importance: "", event: "豊臣秀吉、全国統一を果たす", goro: "イチゴくれ(1590)た天下統一", hint: "□□□□た天下統一" },
+            { era: "安土桃山時代", year: "1592", importance: "", event: "文禄の役がおこる", goro: "異国に(1592)出兵、文禄の役", hint: "□□□□に出兵、文禄の役" },
+            { era: "安土桃山時代", year: "1597", importance: "", event: "慶長の役がおこる", goro: "二度目の出兵、以後苦難(1597)", hint: "二度目の出兵、□□□□" },
+            { era: "安土桃山時代", year: "1600", importance: "", event: "関ヶ原の戦いがおこる", goro: "ヒーローわーわー(1600)、関ヶ原の戦い", hint: "□□□□わーわー、関ヶ原の戦い" },
+
+            // 江戸時代
+            { era: "江戸時代", year: "1603", importance: "", event: "江戸幕府が成立する", goro: "人群れさわぐ(1603)よ江戸の町", hint: "□□□□よ江戸の町" },
+            { era: "江戸時代", year: "1615", importance: "", event: "武家諸法度ができる", goro: "法事いろいろ以後(1615)よく守れよ武家の法", hint: "法事いろいろ□□□□よく守れよ武家の法" },
+            { era: "江戸時代", year: "1615", importance: "", event: "禁中並公家諸法度ができる", goro: "法皇以後(1615)なし禁中並公家諸法度", hint: "法皇□□□□なし禁中並公家諸法度" },
+            { era: "江戸時代", year: "1635", importance: "", event: "参勤交代の制度ができる", goro: "ヒーロー見ろよ(1635)、参勤交代", hint: "□□□□見ろよ、参勤交代" },
+            { era: "江戸時代", year: "1637", importance: "", event: "島原・天草一揆（島原の乱）がおこる", goro: "疲労みなぎる(1637)、天草四郎", hint: "□□□□みなぎる、天草四郎" },
+            { era: "江戸時代", year: "1639", importance: "", event: "ポルトガル船の来航禁止", goro: "広い鎖(1639)して、ポルトガル船阻止", hint: "□□□□して、ポルトガル船阻止" },
+            { era: "江戸時代", year: "1641", importance: "低", event: "オランダ商館を出島に移す", goro: "いろよい(1641)商館で出島に移る", hint: "□□□□商館で出島に移る" },
+            { era: "江戸時代", year: "1649", importance: "低", event: "慶安の御触書が出る", goro: "よくよ(1649)農民、慶安の御触書", hint: "□□□□農民、慶安の御触書" },
+            { era: "江戸時代", year: "1687", importance: "", event: "生類憐れみの令が出る", goro: "色華(1687)やかな、お犬様", hint: "□□□□やかな、お犬様" },
+            { era: "江戸時代", year: "1688", importance: "", event: "名誉革命がおこる", goro: "広まるのは(1688)名誉の名誉革命", hint: "□□□□のは名誉の名誉革命" },
+            { era: "江戸時代", year: "1689", importance: "低", event: "権利の章典（イギリス）", goro: "下分が(1689)、権利侵害させず", hint: "□□□□、権利侵害させず" },
+            { era: "江戸時代", year: "1709", importance: "", event: "新井白石による正徳の治が行われる", goro: "正徳の治で井戸掘れ(1709)正徳の治", hint: "正徳の治で□□□□正徳の治" },
+            { era: "江戸時代", year: "1716", importance: "", event: "徳川吉宗による享保の改革が行われる", goro: "非難いろいろ(1716)、享保の改革", hint: "□□□□いろいろ、享保の改革" },
+            { era: "江戸時代", year: "1772", importance: "", event: "田沼意次の政治がおこなわれる", goro: "いーな(17)、何(72)より賄賂政治", hint: "□□、□□より賄賂政治" },
+            { era: "江戸時代", year: "1774", importance: "", event: "『解体新書』を出版する", goro: "玄白の、解体新書に非難なし(1774)", hint: "玄白の、解体新書に□□□□" },
+            { era: "江戸時代", year: "1776", importance: "", event: "アメリカ独立宣言がだされる", goro: "いーな(17)、なろう(76)よ、独立国に", hint: "□□、□□よ、独立国に" },
+            { era: "江戸時代", year: "1787", importance: "", event: "定信による寛政の改革が行われる", goro: "非難はな(1787)いか？寛政の改革", hint: "□□□□いか？寛政の改革" },
+            { era: "江戸時代", year: "1789", importance: "低", event: "フランス革命がおこる", goro: "ひ(1)な(7)わく(8)(9)する、バスティーユ", hint: "□□□□する、バスティーユ" },
+            { era: "江戸時代", year: "1814", importance: "", event: "ウィーン会議がひらかれる", goro: "いや、いーよ(1814)、ウィーン会議", hint: "□□、□□、ウィーン会議" },
+            { era: "江戸時代", year: "1825", importance: "", event: "異国船打払令がだされる", goro: "一発ごめん(1825)無理！来ないで！", hint: "□□□□無理！来ないで！" },
+            { era: "江戸時代", year: "1837", importance: "", event: "大塩平八郎の乱がおこる", goro: "人はみな(1837)驚いた大塩平八郎の乱", hint: "人は□□□□驚いた大塩平八郎の乱" },
+            { era: "江戸時代", year: "1839", importance: "", event: "蛮社の獄がおこなわれる", goro: "いやー見苦しい(1839)蛮社の獄", hint: "□□□□苦しい蛮社の獄" },
+            { era: "江戸時代", year: "1840", importance: "", event: "アヘン戦争がはじまる", goro: "人はヨレヨレ(1840)、アヘン戦争", hint: "人は□□□□、アヘン戦争" },
+            { era: "江戸時代", year: "1841", importance: "", event: "水野忠邦による天保の改革が行われる", goro: "人はよい(1841)よい天保の改革", hint: "人は□□□□よい天保の改革" },
+            { era: "江戸時代", year: "1842", importance: "", event: "アヘン戦争で清が敗北する", goro: "嫌よ(1842)は、南京条約", hint: "□□□□は、南京条約" },
+            { era: "江戸時代", year: "1851", importance: "", event: "太平天国の乱がおこる", goro: "いっぱい(18)来い(51)って！太平天国", hint: "□□□□って！太平天国" },
+            { era: "江戸時代", year: "1853", importance: "", event: "ペリーが浦賀に来航する", goro: "いやーござんす(1853)でもびっくりペリーの黒船", hint: "□□□□でもびっくりペリーの黒船" },
+            { era: "江戸時代", year: "1854", importance: "", event: "日米和親条約が結ばれる", goro: "一夜越し(1854)頭の痛い和親条約", hint: "□□□□頭の痛い和親条約" },
+            { era: "江戸時代", year: "1857", importance: "低", event: "インド大反乱がおこる", goro: "イギリスの人(18)は文句(57)いって！大反乱", hint: "イギリスの□□は□□いって！大反乱" },
+            { era: "江戸時代", year: "1858", importance: "", event: "日米修好通商条約が結ばれる", goro: "人はこわ(1858)いと、井伊がいう", hint: "人は□□□□いと、井伊がいう" },
+            { era: "江戸時代", year: "1859", importance: "", event: "安政の大獄がおこなわれる", goro: "人は号泣(1859)、安政の大獄", hint: "人は□□□□、安政の大獄" },
+            { era: "江戸時代", year: "1860", importance: "", event: "桜田門外の変がおこる", goro: "井伊(1)をやろお(860)ぜ、桜田門外", hint: "□□をやろおぜ、桜田門外" },
+            { era: "江戸時代", year: "1861", importance: "", event: "アメリカ南北戦争がおきる", goro: "いや、無理ない(1861)、南北戦争", hint: "□□、無理ない、南北戦争" },
+            { era: "江戸時代", year: "1862", importance: "", event: "生麦事件がおきる", goro: "いやむつ(1862)かしい生麦事件", hint: "□□□□かしい生麦事件" },
+            { era: "江戸時代", year: "1866", importance: "", event: "薩長同盟が成立する", goro: "一夜でむりむり(1866)薩長同盟", hint: "一夜で□□□□薩長同盟" },
+            { era: "江戸時代", year: "1867", importance: "", event: "徳川慶喜が大政奉還する", goro: "いや(18)、慶喜むな(67)しい、大政奉還", hint: "□□、慶喜□□しい、大政奉還" },
+            { era: "江戸時代", year: "1867", importance: "", event: "王政復古の大号令が出される", goro: "人はむな(1867)しく従う大号令", hint: "人は□□□□く従う大号令" },
+            { era: "江戸時代", year: "1867", importance: "", event: "ええじゃないかの乱舞がおきる", goro: "人はむな(1867)しくおどりではない、ええ難儀", hint: "人は□□□□くおどりではない、ええ難儀" },
+            { era: "江戸時代", year: "1868", importance: "", event: "戊辰戦争がおこる", goro: "ひとつ(1)やろうや(868)戊辰戦争", hint: "□□□□やろうや戊辰戦争" },
+
+            // 明治時代
+            { era: "明治時代", year: "1868", importance: "", event: "五箇条の御誓文が発布される", goro: "ひとつやろうや(1868)、明治維新", hint: "□□□□やろうや、明治維新" },
+            { era: "明治時代", year: "1869", importance: "", event: "版籍奉還がおこなわれる", goro: "人はむくわれ(1869)た、版籍奉還", hint: "人は□□□□た、版籍奉還" },
+            { era: "明治時代", year: "1871", importance: "", event: "廃藩置県が施行される", goro: "藩は言わない(1871)、廃藩置県", hint: "藩は□□□□、廃藩置県" },
+            { era: "明治時代", year: "1872", importance: "", event: "富岡製糸場が操業する", goro: "嫌なに(1872)おいか、富岡製糸場", hint: "□□□□おいか、富岡製糸場" },
+            { era: "明治時代", year: "1872", importance: "", event: "学制が公布される", goro: "人はなに(1872)か勉強したくて", hint: "人は□□□□か勉強したくて" },
+            { era: "明治時代", year: "1873", importance: "", event: "徴兵令と地租改正が発布される", goro: "人は涙(1873)の徴兵令と地租改正", hint: "人は□□□□の徴兵令と地租改正" },
+            { era: "明治時代", year: "1874", importance: "", event: "民撰議院設立の建白書が提出される", goro: "イヤな世(1874)だから民撰議院だ", hint: "□□□□だから民撰議院だ" },
+            { era: "明治時代", year: "1875", importance: "", event: "樺太・千島交換条約がむすばれる", goro: "いやなご(1875)うかん、樺太・千島", hint: "□□□□うかん、樺太・千島" },
+            { era: "明治時代", year: "1876", importance: "", event: "日朝修好条規を結ぶ", goro: "イヤな(18)国際(76)ばかりの日朝修好", hint: "□□□□ばかりの日朝修好" },
+            { era: "明治時代", year: "1877", importance: "", event: "西南戦争がおこる", goro: "いやな(187)内乱(7)、西南戦争", hint: "□□□□、西南戦争" },
+            { era: "明治時代", year: "1885", importance: "", event: "伊藤博文が初代首相になる", goro: "「伊藤はGO(1885)」、内閣総理大臣", hint: "「□□□□」、内閣総理大臣" },
+            { era: "明治時代", year: "1886", importance: "", event: "学校令が発布される", goro: "子どもを持つ、人はやろう(1886)よ、学校へ", hint: "子どもを持つ、□□□□よ、学校へ" },
+            { era: "明治時代", year: "1886", importance: "", event: "ノルマントン号事件がおこる", goro: "人ははむ(1886)かうノルマントン号事件", hint: "人は□□□□かうノルマントン号事件" },
+            { era: "明治時代", year: "1889", importance: "", event: "大日本帝国憲法が制定される", goro: "いち早く(1889)大日本帝国憲法発布", hint: "□□□□大日本帝国憲法発布" },
+            { era: "明治時代", year: "1890", importance: "", event: "第一回帝国議会がおこなわれる", goro: "出たいからいや(18)でもくれ(90)よ一票を", hint: "出たいから□□でも□□よ一票を" },
+            { era: "明治時代", year: "1894", importance: "", event: "日清戦争がおこる", goro: "一人(1)で焼くよ(894)、日清焼きそば", hint: "□□で□□、日清焼きそば" },
+            { era: "明治時代", year: "1895", importance: "", event: "下関条約が締結される", goro: "一夜(18)で立場が急降(95)下の下関条約", hint: "□□で立場が□□下の下関条約" },
+            { era: "明治時代", year: "1895", importance: "", event: "三国干渉（露・独・仏）", goro: "1回白紙(189)でGO(5)！遼東半島", hint: "□□□□！遼東半島" },
+            { era: "明治時代", year: "1900", importance: "低", event: "義和団事件がおきる", goro: "火(1)、ぐわあん(900)と燃えさかる義和団事件", hint: "火、□□□□と燃えさかる義和団事件" },
+            { era: "明治時代", year: "1901", importance: "", event: "八幡製鉄所が操業開始する", goro: "八幡製鉄所に行くわい(1901)", hint: "八幡製鉄所に□□□□" },
+            { era: "明治時代", year: "1902", importance: "", event: "日英同盟がむすばれる", goro: "日英同(190)に(2)握手！日英同盟", hint: "日英同□□に握手！日英同盟" },
+            { era: "明治時代", year: "1904", importance: "", event: "日露戦争がおこる", goro: "ロシアを倒しに行く(19)わよ～(04)", hint: "ロシアを倒しに□□□□" },
+            { era: "明治時代", year: "1910", importance: "", event: "韓国併合をおこなう", goro: "韓国併合いくと(1910)決めた桂首相", hint: "韓国併合□□□□決めた桂首相" },
+            { era: "明治時代", year: "1911", importance: "", event: "辛亥革命がおきる", goro: "トークがいい(1911)ね、孫文", hint: "□□□□ね、孫文" },
+            { era: "明治時代", year: "1911", importance: "", event: "関税自主権を回復する", goro: "低い位置(1911)からはいあがる", hint: "□□□□からはいあがる" },
+
+            // 大正時代
+            { era: "大正時代", year: "1912", importance: "", event: "第一次護憲運動がおきる", goro: "行く？(19)いつ？(12)第一次護憲運動", hint: "□□？□□？第一次護憲運動" },
+            { era: "大正時代", year: "1914", importance: "", event: "第一次世界大戦がはじまる", goro: "行く意思(1914)固める第一次世界大戦", hint: "□□□□固める第一次世界大戦" },
+            { era: "大正時代", year: "1915", importance: "", event: "二十一カ条の要求を出す", goro: "行く(19)ぞ！行こう(15)、二十一カ条の要求", hint: "□□ぞ！□□、二十一カ条の要求" },
+            { era: "大正時代", year: "1917", importance: "", event: "ロシア革命がおきる", goro: "レーニン得意な(1917)ロシア革命", hint: "レーニン□□□□なロシア革命" },
+            { era: "大正時代", year: "1918", importance: "", event: "シベリアへ出兵する", goro: "行くの嫌(1918)です！シベリア出兵", hint: "□□□□です！シベリア出兵" },
+            { era: "大正時代", year: "1918", importance: "", event: "米騒動がおこる", goro: "遠く富山(1918)で、米騒動", hint: "□□富山で、米騒動" },
+            { era: "大正時代", year: "1919", importance: "", event: "ベルサイユ条約がむすばれる", goro: "ベルサイユ宮殿に行く行く(1919)！", hint: "ベルサイユ宮殿に□□□□！" },
+            { era: "大正時代", year: "1919", importance: "", event: "三・一独立運動がおきる", goro: "行く行く(1919)三・一独立運動", hint: "□□□□三・一独立運動" },
+            { era: "大正時代", year: "1919", importance: "", event: "五・四運動がおきる", goro: "行く行く(1919)五・四運動", hint: "□□□□五・四運動" },
+            { era: "大正時代", year: "1920", importance: "", event: "国際連盟が設立される", goro: "時には(1920)活躍なしの国際連盟", hint: "□□□□活躍なしの国際連盟" },
+            { era: "大正時代", year: "1921", importance: "低", event: "ワシントン会議がひらかれる", goro: "引に引(1921)けないハーディング", hint: "□□□□けないハーディング" },
+            { era: "大正時代", year: "1922", importance: "", event: "全国水平社が設立される", goro: "いいのに(1922)する全国水平社", hint: "□□□□する全国水平社" },
+            { era: "大正時代", year: "1922", importance: "", event: "ソビエト連邦が成立する", goro: "普通に(1922)ならず、試練と決闘", hint: "□□□□ならず、試練と決闘" },
+            { era: "大正時代", year: "1923", importance: "", event: "関東大震災がおきる", goro: "震災後、行く(19)よ兄さん(23)と対策へ", hint: "震災後、□□□□と対策へ" },
+            { era: "大正時代", year: "1925", importance: "", event: "普通選挙法が成立する", goro: "いくぞ25歳(1925)、普通選挙へ", hint: "□□□□歳、普通選挙へ" },
+            { era: "大正時代", year: "1925", importance: "", event: "治安維持法が制定される", goro: "社会運動に行く(19)と不幸(25)になる治安維持法", hint: "社会運動に□□と□□になる治安維持法" },
+            { era: "大正時代", year: "1927", importance: "", event: "金融恐慌に突入する", goro: "国中が、運みに泣(1927)いた金融恐慌", hint: "国中が、運みに□□いた金融恐慌" },
+
+            // 昭和時代
+            { era: "昭和時代", year: "1929", importance: "", event: "世界恐慌がおきる", goro: "特にく(1929)るしい世界恐慌", hint: "□□□□るしい世界恐慌" },
+            { era: "昭和時代", year: "1931", importance: "", event: "満州事変がおきる", goro: "満州事変、戦(193)の始まり(1)は満州", hint: "満州事変、□□の始まりは満州" },
+            { era: "昭和時代", year: "1932", importance: "", event: "五・一五事件", goro: "既に(1932)GO!(5)行こう!!(15)", hint: "□□□□！行こう!!" },
+            { era: "昭和時代", year: "1936", importance: "", event: "二・二六事件", goro: "引き金引く(19)から見ろ(36)と二・二六事件", hint: "引き金□□から□□と二・二六事件" },
+            { era: "昭和時代", year: "1937", importance: "", event: "盧溝橋事件がおこり、日中戦争がはじまる", goro: "いくぞみんな(1937)で日中戦争", hint: "□□□□で日中戦争" },
+            { era: "昭和時代", year: "1938", importance: "", event: "国家総動員法が発令される", goro: "いくさやる(1938)ため、総動員", hint: "□□□□ため、総動員" },
+            { era: "昭和時代", year: "1939", importance: "", event: "第二次世界大戦がはじまる", goro: "戦苦(1939)しい第二次世界大戦", hint: "□□□□しい第二次世界大戦" },
+            { era: "昭和時代", year: "1940", importance: "", event: "日独伊三国同盟を結ぶ", goro: "大戦の引き金引くよ(1940)、三国同盟", hint: "大戦の引き金□□□□、三国同盟" },
+            { era: "昭和時代", year: "1941", importance: "", event: "日ソ中立条約に調印する", goro: "ひどい良い(1941)ことと、日ソの中立", hint: "□□□□ことと、日ソの中立" },
+            { era: "昭和時代", year: "1941", importance: "", event: "太平洋戦争がはじまる", goro: "行くよひ(1941)とびと、真珠湾", hint: "□□□□とびと、真珠湾" },
+            { era: "昭和時代", year: "1942", importance: "", event: "ミッドウェー海戦がおこなわれる", goro: "ひどく(19)死に(42)かけたミッドウェー海戦", hint: "□□□□かけたミッドウェー海戦" },
+            { era: "昭和時代", year: "1945", importance: "", event: "ポツダム宣言を受け入れ日本は無条件降伏する", goro: "行く(19)よ、ポツダム宣言の信号(45)", hint: "□□よ、ポツダム宣言の□□" },
+            { era: "昭和時代", year: "1945", importance: "低", event: "ヤルタ会談がひらかれる", goro: "行くよ(194)ご苦労(5)、ヤルタの地", hint: "□□□ご苦労□、ヤルタの地" },
+            { era: "昭和時代", year: "1945", importance: "", event: "国際連合が発足する", goro: "国際連合、行くよGO(1945)！", hint: "国際連合、□□□□！" },
+            { era: "昭和時代", year: "1946", importance: "", event: "農地改革を行う", goro: "得知る(1946)農民、農地改革", hint: "□□□□農民、農地改革" },
+            { era: "昭和時代", year: "1948", importance: "", event: "世界人権宣言が採択される", goro: "いくよ(194)！誰(8)も恐れず世界人権宣言！", hint: "□□□！□も恐れず世界人権宣言！" },
+            { era: "昭和時代", year: "1949", importance: "", event: "中華人民共和国が建国される", goro: "いくよよく(1949)、中華建国へ", hint: "□□□□、中華建国へ" },
+            { era: "昭和時代", year: "1950", importance: "", event: "朝鮮戦争がおこる", goro: "行く号令(1950)で挑戦へと", hint: "□□□□で挑戦へと" },
+            { era: "昭和時代", year: "1950", importance: "", event: "警察予備隊が創立される", goro: "警察よくぞ (19) GO", hint: "警察よくぞ □□" },
+            { era: "昭和時代", year: "1951", importance: "", event: "サンフランシスコ平和条約に調印する", goro: "サンフランシスコに行く(19)ぞ！来い", hint: "サンフランシスコに□□ぞ！来い" },
+            { era: "昭和時代", year: "1951", importance: "", event: "日米安全保障条約に調印する", goro: "ひどく(19)強引(51)、安全保障", hint: "□□□□、安全保障" },
+            { era: "昭和時代", year: "1954", importance: "", event: "自衛隊が発足する", goro: "特訓(19)だ！腰(54)を鍛える、自衛隊", hint: "特訓だ！□を鍛える、自衛隊" },
+            { era: "昭和時代", year: "1955", importance: "低", event: "アジア・アフリカ会議がひらかれる", goro: "行くぞここに！(1955)アジア・アフリカ会議", hint: "□□□□！アジア・アフリカ会議" },
+            { era: "昭和時代", year: "1960", importance: "", event: "日米安全保障条約を改定", goro: "ひどくむれ(1960)、安保を改定だ", hint: "□□□□、安保を改定だ" },
+            { era: "昭和時代", year: "1962", importance: "低", event: "キューバ危機がおこる", goro: "キューバ危機の解決、ひと営みに(1962)", hint: "キューバ危機の解決、□□□□に" },
+            { era: "昭和時代", year: "1964", importance: "", event: "東京オリンピックが開催される", goro: "メダル獲るのにひと苦労よ(1964)", hint: "メダル獲るのに□□□□" },
+            { era: "昭和時代", year: "1965", importance: "", event: "ベトナム戦争がはじまる", goro: "ひどくむごい(1965)ベトナム戦争", hint: "□□□□ベトナム戦争" },
+            { era: "昭和時代", year: "1967", importance: "", event: "公害対策基本法が制定される", goro: "ひどくむなしい(1967)、公害対策", hint: "□□□□、公害対策" },
+            { era: "昭和時代", year: "1972", importance: "", event: "沖縄が返還される", goro: "待っなっ(1972)ポン、沖縄復帰", hint: "待っ□□ポン、沖縄復帰" },
+            { era: "昭和時代", year: "1973", importance: "", event: "石油危機がおきる", goro: "行く(19)っきゃない、涙(73)をふいてオイル振り", hint: "□□っきゃない、□をふいてオイル振り" },
+            { era: "昭和時代", year: "1978", importance: "", event: "日中平和友好条約が発効される", goro: "みんなで一緒に(19)行こう(78)平和の約束", hint: "みんなで一緒に□□□□平和の約束" },
+            { era: "昭和時代", year: "1985", importance: "", event: "男女雇用機会均等法が成立する", goro: "均等で行くわ(198)雇(5)用に男女なし", hint: "均等で行く□ □用に男女なし" },
+            { era: "昭和時代", year: "1989", importance: "", event: "マルタ会談がひらかれる", goro: "行く約束(1989)、冷戦終結", hint: "□□□□、冷戦終結" },
+            { era: "昭和時代", year: "1989", importance: "", event: "ベルリンの壁が崩壊する", goro: "壁を壊しに行く(19)？野球(89)見に！", hint: "壁を壊しに□□？□□見に！" }
+        ];
+
+        // 状態管理変数
+        let eras = ["全時代", ...new Set(allData.filter(item => item.importance !== "低").map(item => item.era))];
+        let selectedEra = "全時代";
+        let quizList = [];
+        let currentIndex = 0;
+        let score = 0;
+        let answeredFlags = [];
+        let wrongItems = [];
+        const HISTORY_KEY = "history_year_quiz_records_v1";
+        function updateViewVisibility() {
+            const hasData = allData.length > 0;
+            const emptyState = document.getElementById('empty-state');
+            const eraSection = document.getElementById('era-section');
+            const quizSection = document.getElementById('quiz-section');
+
+            if (emptyState) emptyState.classList.toggle('hidden', hasData);
+            if (eraSection) eraSection.classList.toggle('hidden', !hasData);
+            if (quizSection) quizSection.classList.toggle('hidden', !hasData);
+        }
+
+        // 初期化
+        window.onload = function() {
+            document.getElementById('year-input').addEventListener('keypress', function(e) {
+                if (e.key === 'Enter') {
+                    const isAnswered = answeredFlags[currentIndex];
+                    if (isAnswered) {
+                        nextQuestion();
+                    } else {
+                        checkAnswer();
+                    }
+                }
+            });
+            updateViewVisibility();
+            updateHistoryBadge();
+            if (allData.length > 0) {
+                renderEraButtons();
+                shuffleAndStart();
+            }
+        };
+
+        // 時代選択ボタンを描画
+        function renderEraButtons() {
+            const container = document.getElementById('era-buttons');
+            if (!container) return;
+            container.innerHTML = '';
+            eras.forEach(era => {
+                const btn = document.createElement('button');
+                btn.textContent = era;
+                btn.className = `era-btn px-3 py-1.5 rounded-lg text-xs sm:text-sm font-bold border ${
+                    era === selectedEra
+                        ? 'active border-orange-900 bg-orange-900 text-white'
+                        : 'border-orange-200 bg-orange-50/50 text-orange-900 hover:bg-orange-100'
+                }`;
+                btn.onclick = () => {
+                    selectedEra = era;
+                    renderEraButtons();
+                    shuffleAndStart();
+                };
+                container.appendChild(btn);
+            });
+        }
+
+        function openImportModal() {
+            document.getElementById('import-error').classList.add('hidden');
+            document.getElementById('import-modal').classList.remove('hidden');
+        }
+
+        function closeImportModal() {
+            document.getElementById('import-modal').classList.add('hidden');
+        }
+
+        // 語呂合わせから数字表記を除去
+        function stripNumbers(text) {
+            return text.replace(/[（(][0-9０-９]+[）)]/g, '').replace(/[0-9０-９]/g, '').trim();
+        }
+
+        // 語呂合わせの先頭4文字（または3文字）を□にしてヒントを作成
+        function makeHintFromGoro(goro, year) {
+            const clean = stripNumbers(goro);
+            const len = year.length >= 4 ? 4 : 3;
+            if (clean.length <= len) return "□".repeat(clean.length);
+            return "□".repeat(len) + clean.slice(len);
+        }
+
+        // 貼り付けデータから読み込み
+        function importFromPaste() {
+            const raw = document.getElementById('paste-area').value.trim();
+            const errEl = document.getElementById('import-error');
+            if (!raw) {
+                errEl.textContent = "エクセルのデータを貼り付けてください。";
+                errEl.classList.remove('hidden');
+                return;
+            }
+
+            const lines = raw.split(/\r?\n/).filter(l => l.trim().length > 0);
+            const parsed = [];
+
+            lines.forEach(line => {
+                const cols = line.split('\t').map(c => c.trim());
+                if (cols.length < 3) return;
+
+                // ヘッダー行らしいものをスキップ
+                if (cols[0].includes('時代') || cols[1].includes('年号') || cols[0].includes('年号')) return;
+
+                let era = "その他", year = "", importance = "", event = "", goro = "";
+                if (cols.length >= 5) {
+                    // 5列以上の場合: A列=時代 / B列=年号 / C列=重要度 / D列=覚え方(ゴロ合わせ) / E列=出来事
+                    era = cols[0] || "その他";
+                    year = cols[1].replace(/[^0-9]/g, '');
+                    importance = cols[2] || "";
+                    goro = cols[3] || "";
+                    event = cols[4] || "";
+                } else if (cols.length === 4) {
+                    // 4列の場合: 時代 / 年号 / 出来事 / 語呂合わせ
+                    if (/^\d{3,4}$/.test(cols[0])) {
+                        year = cols[0];
+                        event = cols[1];
+                        goro = cols[2];
+                        era = cols[3] || "その他";
+                    } else {
+                        era = cols[0] || "その他";
+                        year = cols[1].replace(/[^0-9]/g, '');
+                        event = cols[2];
+                        goro = cols[3];
+                    }
+                } else {
+                    // 3列の場合: 年号 / 出来事 / 語呂合わせ
+                    year = cols[0].replace(/[^0-9]/g, '');
+                    event = cols[1];
+                    goro = cols[2];
+                }
+
+                if (!year || !event || !goro) return;
+                const cleanGoro = goro.trim();
+                parsed.push({
+                    era: era,
+                    year: year,
+                    importance: importance,
+                    event: event,
+                    goro: cleanGoro,
+                    hint: makeHintFromGoro(cleanGoro, year)
+                });
+            });
+
+            if (parsed.length === 0) {
+                errEl.textContent = "有効なデータが見つかりませんでした。エクセルのA列〜E列（時代・年号・重要度・覚え方・出来事）をコピーして貼り付けてください。";
+                errEl.classList.remove('hidden');
+                return;
+            }
+
+            allData.length = 0;
+            parsed.forEach(item => allData.push(item));
+            const uniqueEras = [...new Set(allData.filter(d => d.importance !== "低").map(d => d.era))];
+            eras = ["全時代", ...uniqueEras];
+            selectedEra = "全時代";
+
+            closeImportModal();
+            updateViewVisibility();
+            renderEraButtons();
+            shuffleAndStart();
+        }
+
+        // 配列をシャッフル
+        function shuffleArray(array) {
+            const arr = [...array];
+            for (let i = arr.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [arr[i], arr[j]] = [arr[j], arr[i]];
+            }
+            return arr;
+        }
+
+        // シャッフルして最初から
+        function shuffleAndStart() {
+            if (allData.length === 0) return;
+            // 重要度「低」を除外して出題
+            const activeData = allData.filter(item => item.importance !== "低");
+            const filtered = selectedEra === "全時代" 
+                ? activeData 
+                : activeData.filter(item => item.era === selectedEra);
+            
+            quizList = shuffleArray(filtered);
+            currentIndex = 0;
+            score = 0;
+            answeredFlags = new Array(quizList.length).fill(false);
+            wrongItems = [];
+
+            document.getElementById('era-count').textContent = `${quizList.length}問`;
+            document.getElementById('q-total').textContent = quizList.length;
+            updateStats();
+            closeModal();
+            loadQuestion(0);
+        }
+
+        // 問題を読み込む
+        function loadQuestion(index) {
+            currentIndex = index;
+            const item = quizList[index];
+
+            document.getElementById('current-era-badge').textContent = item.era;
+            document.getElementById('q-index').textContent = index + 1;
+            document.getElementById('event-text').textContent = item.event;
+            document.getElementById('hint-text').textContent = item.hint;
+            document.getElementById('hint-box').classList.add('hidden');
+
+            const input = document.getElementById('year-input');
+            const feedback = document.getElementById('feedback-area');
+            const checkBtn = document.getElementById('check-btn');
+            const skipBtn = document.getElementById('skip-btn');
+
+            if (answeredFlags[index]) {
+                input.disabled = true;
+                checkBtn.disabled = true;
+                checkBtn.classList.add('opacity-50');
+                skipBtn.classList.add('hidden');
+            } else {
+                input.value = '';
+                input.disabled = false;
+                input.focus();
+                checkBtn.disabled = false;
+                checkBtn.classList.remove('opacity-50');
+                skipBtn.classList.remove('hidden');
+                feedback.classList.add('hidden');
+            }
+
+            // 進捗バー
+            const pct = Math.round(((index) / quizList.length) * 100);
+            document.getElementById('progress-bar').style.width = `${pct}%`;
+            document.getElementById('q-progress-pct').textContent = `${pct}%`;
+
+            // ナビボタン
+            document.getElementById('prev-btn').disabled = index === 0;
+            document.getElementById('next-btn').textContent = index === quizList.length - 1 ? "結果を見る →" : "次の問題 →";
+        }
+
+        // ヒント表示トグル
+        function toggleHint() {
+            const box = document.getElementById('hint-box');
+            box.classList.toggle('hidden');
+        }
+
+        // 答え合わせ
+        function checkAnswer() {
+            if (!quizList || quizList.length === 0 || !quizList[currentIndex]) return;
+            if (answeredFlags[currentIndex]) return;
+            const inputVal = document.getElementById('year-input').value.trim();
+            if (!inputVal) return;
+
+            const item = quizList[currentIndex];
+            const isCorrect = inputVal === item.year;
+            answeredFlags[currentIndex] = true;
+            if (isCorrect) {
+                score++;
+            } else {
+                recordWrongItem(item);
+            }
+
+            showFeedback(isCorrect, item);
+            document.getElementById('year-input').disabled = true;
+            document.getElementById('check-btn').disabled = true;
+            document.getElementById('check-btn').classList.add('opacity-50');
+            document.getElementById('skip-btn').classList.add('hidden');
+            updateStats();
+        }
+
+        // 答えだけ見る（スキップ）
+        function showAnswerOnly() {
+            if (answeredFlags[currentIndex]) return;
+            const item = quizList[currentIndex];
+            answeredFlags[currentIndex] = true;
+            recordWrongItem(item);
+            document.getElementById('year-input').value = item.year;
+            document.getElementById('year-input').disabled = true;
+            document.getElementById('check-btn').disabled = true;
+            document.getElementById('check-btn').classList.add('opacity-50');
+            document.getElementById('skip-btn').classList.add('hidden');
+            showFeedback(false, item, true);
+            updateStats();
+        }
+
+        function recordWrongItem(item) {
+            if (!wrongItems.some(w => w.year === item.year && w.event === item.event)) {
+                wrongItems.push({ year: item.year, event: item.event, era: item.era, goro: item.goro });
+            }
+        }
+
+        // 解説・フィードバック表示
+        function showFeedback(isCorrect, item, isSkipped = false) {
+            const area = document.getElementById('feedback-area');
+            const icon = document.getElementById('feedback-icon');
+            const title = document.getElementById('feedback-title');
+            const yearEl = document.getElementById('feedback-year');
+            const goroEl = document.getElementById('feedback-goro');
+
+            area.classList.remove(
+                'hidden',
+                'bg-emerald-50', 'border-emerald-300',
+                'bg-rose-50', 'border-rose-300',
+                'bg-slate-50', 'border-slate-300'
+            );
+
+            if (isSkipped) {
+                area.classList.add('bg-slate-50', 'border-slate-300');
+                icon.textContent = '💡';
+                title.textContent = '答えを確認しよう';
+                title.className = 'font-black text-lg text-slate-700';
+            } else if (isCorrect) {
+                area.classList.add('bg-emerald-50', 'border-emerald-300');
+                icon.textContent = '⭕';
+                title.textContent = '大正解！';
+                title.className = 'font-black text-lg text-emerald-700';
+            } else {
+                area.classList.add('bg-rose-50', 'border-rose-300');
+                icon.textContent = '❌';
+                title.textContent = 'おしい！正しい年号を覚えよう';
+                title.className = 'font-black text-lg text-rose-700';
+            }
+
+            yearEl.textContent = `${item.year}年`;
+            goroEl.textContent = item.goro;
+        }
+
+        // スコア・回答数の表示更新
+        function updateStats() {
+            const answeredCount = answeredFlags.filter(Boolean).length;
+            document.getElementById('score-display').textContent = score;
+            document.getElementById('answered-display').textContent = answeredCount;
+        }
+
+        // 前の問題・次の問題
+        function prevQuestion() {
+            if (currentIndex > 0) loadQuestion(currentIndex - 1);
+        }
+
+        function nextQuestion() {
+            if (currentIndex < quizList.length - 1) {
+                loadQuestion(currentIndex + 1);
+            } else {
+                showResultModal();
+            }
+        }
+
+        // 結果モーダル
+        function showResultModal() {
+            saveQuizHistory();
+            document.getElementById('final-score').textContent = score;
+            document.getElementById('final-total').textContent = quizList.length;
+            const rate = quizList.length ? score / quizList.length : 0;
+            const msg = document.getElementById('result-message');
+            const emoji = document.getElementById('result-emoji');
+
+            if (rate === 1) {
+                emoji.textContent = '🏆';
+                msg.textContent = 'パーフェクト！この時代の年号は完全にマスターしています！';
+            } else if (rate >= 0.7) {
+                emoji.textContent = '🎉';
+                msg.textContent = 'すごい！あと少しで満点です。間違えた語呂合わせをもう一度チェックしましょう。';
+            } else {
+                emoji.textContent = '💪';
+                msg.textContent = 'ヒント機能を活用しながら、声に出して語呂合わせを覚えてみてください！';
+            }
+            document.getElementById('result-modal').classList.remove('hidden');
+        }
+
+        function closeModal() {
+            document.getElementById('result-modal').classList.add('hidden');
+        }
+
+        // ===== 学習履歴（localStorage）管理 =====
+        function loadHistoryRecords() {
+            try {
+                const raw = localStorage.getItem(HISTORY_KEY);
+                return raw ? JSON.parse(raw) : [];
+            } catch (e) {
+                return [];
+            }
+        }
+
+        function saveQuizHistory() {
+            if (!quizList.length) return;
+            const now = new Date();
+            const pad = n => String(n).padStart(2, '0');
+            const dateStr = `${now.getFullYear()}/${pad(now.getMonth() + 1)}/${pad(now.getDate())} ${pad(now.getHours())}:${pad(now.getMinutes())}`;
+
+            const record = {
+                id: Date.now(),
+                date: dateStr,
+                era: selectedEra,
+                score: score,
+                total: quizList.length,
+                wrongItems: wrongItems
+            };
+
+            const records = loadHistoryRecords();
+            records.unshift(record);
+            try {
+                localStorage.setItem(HISTORY_KEY, JSON.stringify(records));
+            } catch (e) {
+                // 容量超過などは無視
+            }
+            updateHistoryBadge();
+        }
+
+        function updateHistoryBadge() {
+            const badge = document.getElementById('history-badge');
+            if (badge) badge.textContent = loadHistoryRecords().length;
+        }
+
+        function openHistoryModal() {
+            renderHistoryList();
+            document.getElementById('history-modal').classList.remove('hidden');
+        }
+
+        function closeHistoryModal() {
+            document.getElementById('history-modal').classList.add('hidden');
+        }
+
+        function renderHistoryList() {
+            const container = document.getElementById('history-list');
+            const records = loadHistoryRecords();
+            container.innerHTML = '';
+
+            if (records.length === 0) {
+                container.innerHTML = `
+                    <div class="text-center py-10 text-slate-400">
+                        <p class="text-4xl mb-2">📝</p>
+                        <p class="text-sm font-bold">まだ記録がありません。</p>
+                        <p class="text-xs mt-1">クイズを最後まで解くと、学習日・得点・間違えた問題が自動で記録されます。</p>
+                    </div>
+                `;
+                return;
+            }
+
+            records.forEach(rec => {
+                const card = document.createElement('div');
+                card.className = 'border border-slate-200 rounded-xl p-4 bg-slate-50/70';
+
+                const wrongHtml = rec.wrongItems && rec.wrongItems.length > 0
+                    ? `
+                        <div class="mt-3 pt-3 border-t border-slate-200">
+                            <p class="text-xs font-bold text-rose-600 mb-2">間違えた問題（${rec.wrongItems.length}問）</p>
+                            <div class="flex flex-col gap-1.5">
+                                ${rec.wrongItems.map(w => `
+                                    <div class="bg-white border border-rose-100 rounded-lg px-3 py-2 flex flex-wrap justify-between items-center gap-2 text-xs sm:text-sm">
+                                        <div>
+                                            <span class="font-black text-orange-700 mr-1.5">${w.year}年</span>
+                                            <span class="font-bold text-slate-700">${w.event}</span>
+                                        </div>
+                                        <span class="text-xs bg-orange-50 text-orange-800 px-2 py-0.5 rounded-full font-bold">${w.era}</span>
+                                    </div>
+                                `).join('')}
+                            </div>
+                        </div>
+                    `
+                    : `
+                        <div class="mt-3 pt-2 border-t border-slate-200">
+                            <p class="text-xs font-bold text-emerald-600">✨ 間違えた問題はありません！パーフェクト！</p>
+                        </div>
+                    `;
+
+                card.innerHTML = `
+                    <div class="flex flex-wrap justify-between items-center gap-2">
+                        <div class="flex items-center gap-2 flex-wrap">
+                            <span class="text-xs font-bold text-slate-500">${rec.date}</span>
+                            <span class="text-xs font-bold bg-orange-100 text-orange-800 px-2.5 py-0.5 rounded-full">${rec.era}</span>
+                        </div>
+                        <div class="text-sm font-bold text-slate-700">
+                            得点: <span class="text-lg font-black text-orange-700">${rec.score}</span> / ${rec.total}問
+                        </div>
+                    </div>
+                    ${wrongHtml}
+                `;
+                container.appendChild(card);
+            });
+        }
+
+        function clearHistory() {
+            localStorage.removeItem(HISTORY_KEY);
+            updateHistoryBadge();
+            renderHistoryList();
+        }
+    </script>
+</body>
+</html>
